@@ -64,7 +64,11 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     implementation("androidx.navigation:navigation-compose:2.8.0")
+// Firebase Cloud Firestore
+    implementation("com.google.firebase:firebase-firestore")
 
+// Permite utilizar await() con las operaciones de Firebase
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
     implementation("io.coil-kt:coil-compose:2.4.0")
 
     implementation("androidx.compose.material:material-icons-core")
