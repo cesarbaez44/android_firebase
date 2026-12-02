@@ -6,12 +6,10 @@ plugins {
 
 android {
     namespace = "com.franlop.android_firebase"
-    compileSdk {
-        version = release(37)
-    }
+    compileSdk = 37
 
     defaultConfig {
-        applicationId = "io.devexpert.android_firebase"
+        applicationId = "com.franlop.android_firebase"
         minSdk = 24
         targetSdk = 37
         versionCode = 1
@@ -58,6 +56,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.1.0"))
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-database")
 
     // Google Sign-In (Credential Manager)
     implementation("androidx.credentials:credentials:1.5.0")
@@ -69,7 +68,5 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.4.0")
 
     implementation("androidx.compose.material:material-icons-core")
-
-    // Iconos extendidos (recomendado para tener acceso a todo el catálogo)
     implementation("androidx.compose.material:material-icons-extended")
 }
