@@ -1,3 +1,4 @@
+
 package com.franlop.android_firebase.ui.screens
 
 import android.content.Context
@@ -28,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,18 +61,34 @@ import com.franlop.android_firebase.ui.screens.login.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
 import com.franlop.android_firebase.utils.RealtimeManager
+import com.google.firebase.remoteconfig.ConfigUpdate
+import com.google.firebase.remoteconfig.ConfigUpdateListener
+import com.google.firebase.remoteconfig.FirebaseRemoteConfig
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigException
+import com.google.firebase.remoteconfig.FirebaseRemoteConfigSettings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavController) {
+fun HomeScreen(
+    analytics: AnalyticsManager,
+    auth: AuthManager,
+    navigation: NavController
+) {
     analytics.logScreenView(screenName = Routes.Home.route)
     val navController = rememberNavController()
 
     val user = auth.getCurrentUser()
 
     var showDialog by remember { mutableStateOf(false) }
+    var welcomeMessage by remember { mutableStateOf("Bienvenidx") }
 
     val context = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        initRemoteConfig { message ->
+            welcomeMessage = message
+        }
+    }
 
     val onLogoutConfirmed: () -> Unit = {
         auth.signOut()
@@ -81,7 +99,7 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
         }
     }
 
-    Scaffold (
+    Scaffold(
         topBar = {
             TopAppBar(
                 title = {
@@ -89,10 +107,10 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if(user?.photoUrl != null) {
+                        if (user?.photoUrl != null) {
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
-                                    .data(user?.photoUrl)
+                                    .data(user.photoUrl)
                                     .crossfade(true)
                                     .build(),
                                 contentDescription = "Imagen",
@@ -100,7 +118,8 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .size(40.dp))
+                                    .size(40.dp)
+                            )
                         } else {
                             Image(
                                 painter = painterResource(R.drawable.profile),
@@ -111,19 +130,31 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                                     .clip(CircleShape)
                             )
                         }
+
                         Spacer(modifier = Modifier.width(10.dp))
+
                         Column {
                             Text(
-                                text = if(!user?.displayName.isNullOrEmpty()) "Hola ${user?.displayName}" else "Bienvenidx",
+                                text = if (!user?.displayName.isNullOrEmpty()) {
+                                    "Hola ${user?.displayName}"
+                                } else {
+                                    welcomeMessage
+                                },
                                 fontSize = 20.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+
                             Text(
-                                text = if(!user?.email.isNullOrEmpty()) "${user?.email}" else "Anónimo",
+                                text = if (!user?.email.isNullOrEmpty()) {
+                                    "${user?.email}"
+                                } else {
+                                    "Anónimo"
+                                },
                                 fontSize = 12.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis)
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 },
@@ -134,7 +165,10 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
                             showDialog = true
                         }
                     ) {
-                        Icon(Icons.Outlined.ExitToApp, contentDescription = "Cerrar sesión")
+                        Icon(
+                            Icons.Outlined.ExitToApp,
+                            contentDescription = "Cerrar sesión"
+                        )
                     }
                 }
             )
@@ -142,16 +176,57 @@ fun HomeScreen(analytics: AnalyticsManager, auth: AuthManager, navigation: NavCo
         bottomBar = {
             BottomBar(navController = navController)
         }
-    ){ contentPadding ->
+    ) { contentPadding ->
         Box(modifier = Modifier.padding(contentPadding)) {
             if (showDialog) {
-                LogoutDialog(onConfirmLogout = {
-                    onLogoutConfirmed()
-                    showDialog = false
-                }, onDismiss = { showDialog = false })
+                LogoutDialog(
+                    onConfirmLogout = {
+                        onLogoutConfirmed()
+                        showDialog = false
+                    },
+                    onDismiss = {
+                        showDialog = false
+                    }
+                )
             }
-            BottomNavGraph(navController = navController, context = context, authManager = auth)
+
+            BottomNavGraph(
+                navController = navController,
+                context = context,
+                authManager = auth
+            )
         }
+    }
+}
+
+private fun initRemoteConfig(onMessageChanged: (String) -> Unit) {
+    val remoteConfig = FirebaseRemoteConfig.getInstance()
+
+    val configSettings = FirebaseRemoteConfigSettings.Builder()
+        .setMinimumFetchIntervalInSeconds(3600)
+        .build()
+
+    remoteConfig.setConfigSettingsAsync(configSettings)
+    remoteConfig.setDefaultsAsync(R.xml.remote_config_defaults)
+
+    remoteConfig.addOnConfigUpdateListener(object : ConfigUpdateListener {
+        override fun onUpdate(configUpdate: ConfigUpdate) {
+            if (configUpdate.updatedKeys.contains("welcome_message")) {
+                remoteConfig.activate().addOnCompleteListener {
+                    onMessageChanged(
+                        remoteConfig.getString("welcome_message")
+                    )
+                }
+            }
+        }
+
+        override fun onError(error: FirebaseRemoteConfigException) {
+            // Se conserva el mensaje predeterminado.
+        }
+    })
+
+    remoteConfig.fetchAndActivate().addOnCompleteListener {
+        onMessageChanged(remoteConfig.getString("welcome_message"))
     }
 }
 
@@ -162,16 +237,12 @@ fun LogoutDialog(onConfirmLogout: () -> Unit, onDismiss: () -> Unit) {
         title = { Text("Cerrar sesión") },
         text = { Text("¿Estás seguro que deseas cerrar sesión?") },
         confirmButton = {
-            Button(
-                onClick = onConfirmLogout
-            ) {
+            Button(onClick = onConfirmLogout) {
                 Text("Aceptar")
             }
         },
         dismissButton = {
-            Button(
-                onClick = onDismiss
-            ) {
+            Button(onClick = onDismiss) {
                 Text("Cancelar")
             }
         }
@@ -184,13 +255,15 @@ fun BottomBar(navController: NavHostController) {
         BottomNavScreen.Contact,
         BottomNavScreen.Note
     )
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+
     NavigationBar {
-        screens.forEach { screens ->
+        screens.forEach { screen ->
             if (currentDestination != null) {
                 AddItem(
-                    screens = screens,
+                    screens = screen,
                     currentDestination = currentDestination,
                     navController = navController
                 )
@@ -200,13 +273,22 @@ fun BottomBar(navController: NavHostController) {
 }
 
 @Composable
-fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestination, navController: NavHostController) {
+fun RowScope.AddItem(
+    screens: BottomNavScreen,
+    currentDestination: NavDestination,
+    navController: NavHostController
+) {
     NavigationBarItem(
         label = { Text(text = screens.title) },
-        icon = { Icon(imageVector = screens.icon, contentDescription = "Icons") },
-        selected = currentDestination.hierarchy?.any {
+        icon = {
+            Icon(
+                imageVector = screens.icon,
+                contentDescription = "Icons"
+            )
+        },
+        selected = currentDestination.hierarchy.any {
             it.route == screens.route
-        } == true,
+        },
         onClick = {
             navController.navigate(screens.route) {
                 popUpTo(navController.graph.id)
@@ -217,24 +299,41 @@ fun RowScope.AddItem(screens: BottomNavScreen, currentDestination: NavDestinatio
 }
 
 @Composable
-fun BottomNavGraph(navController: NavHostController, context: Context, authManager: AuthManager) {
+fun BottomNavGraph(
+    navController: NavHostController,
+    context: Context,
+    authManager: AuthManager
+) {
     val realtime = RealtimeManager(context)
-    NavHost(navController = navController, startDestination = BottomNavScreen.Contact.route) {
+
+    NavHost(
+        navController = navController,
+        startDestination = BottomNavScreen.Contact.route
+    ) {
         composable(route = BottomNavScreen.Contact.route) {
-            ContactsScreen(realtime = realtime, authManager = authManager)
+            ContactsScreen(
+                realtime = realtime,
+                authManager = authManager
+            )
         }
+
         composable(route = BottomNavScreen.Note.route) {
             NotesScreen()
         }
     }
 }
 
-sealed class BottomNavScreen(val route: String, val title: String, val icon: ImageVector) {
+sealed class BottomNavScreen(
+    val route: String,
+    val title: String,
+    val icon: ImageVector
+) {
     object Contact : BottomNavScreen(
         route = "contact",
         title = "Contactos",
         icon = Icons.Default.Person
     )
+
     object Note : BottomNavScreen(
         route = "notes",
         title = "Notas",
