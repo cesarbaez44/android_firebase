@@ -56,10 +56,11 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.franlop.android_firebase.R
 import com.franlop.android_firebase.ui.navigation.Routes
+import com.franlop.android_firebase.ui.screens.db.NotesScreen
 import com.franlop.android_firebase.ui.screens.login.ContactsScreen
-import com.franlop.android_firebase.ui.screens.login.NotesScreen
 import com.franlop.android_firebase.utils.AnalyticsManager
 import com.franlop.android_firebase.utils.AuthManager
+import com.franlop.android_firebase.utils.FirestoreManager
 import com.franlop.android_firebase.utils.RealtimeManager
 import com.google.firebase.remoteconfig.ConfigUpdate
 import com.google.firebase.remoteconfig.ConfigUpdateListener
@@ -304,7 +305,8 @@ fun BottomNavGraph(
     context: Context,
     authManager: AuthManager
 ) {
-    val realtime = RealtimeManager(context)
+    val realtime = remember { RealtimeManager(context) }
+    val firestore = remember { FirestoreManager() }
 
     NavHost(
         navController = navController,
@@ -318,7 +320,7 @@ fun BottomNavGraph(
         }
 
         composable(route = BottomNavScreen.Note.route) {
-            NotesScreen()
+            NotesScreen(firestore = firestore)
         }
     }
 }
